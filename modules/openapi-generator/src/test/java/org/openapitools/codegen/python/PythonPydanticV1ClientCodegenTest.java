@@ -114,6 +114,18 @@ public class PythonPydanticV1ClientCodegenTest {
         Assert.assertEquals(op.allParams.get(7).vendorExtensions.get("x-modifiers"), Collections.emptyList());
     }
 
+    @Test(description = "a very large regex pattern must not overflow the stack (issue #25855)")
+    public void testLargeRegexPatternDoesNotOverflowStack() {
+        final PythonPydanticV1ClientCodegen codegen = new PythonPydanticV1ClientCodegen();
+        // long enough to exhaust any default thread stack with a matcher that recurses per character
+        String body = "[a-z]\\/".repeat(100_000);
+
+        Assert.assertEquals(codegen.addRegularExpressionDelimiter("/" + body + "/i"), "/" + body + "/i");
+        Assert.assertEquals(codegen.patternCorrection("/" + body + "/i"), body);
+        Assert.assertEquals(codegen.addRegularExpressionDelimiter(body), "/" + body + "/");
+        Assert.assertEquals(codegen.patternCorrection(body), body);
+    }
+
     @Test(description = "test regex patterns starting with forward slash (e.g. URL paths)")
     public void testRegularExpressionStartingWithSlash() {
         final PythonPydanticV1ClientCodegen codegen = new PythonPydanticV1ClientCodegen();

@@ -28,6 +28,7 @@ import org.openapitools.codegen.*;
 import org.openapitools.codegen.config.CodegenConfigurator;
 import org.openapitools.codegen.config.GlobalSettings;
 import org.openapitools.codegen.languages.PythonClientCodegen;
+import org.openapitools.codegen.languages.PythonStringUtils;
 import org.openapitools.codegen.languages.features.CXFServerFeatures;
 import org.testng.Assert;
 import org.testng.annotations.DataProvider;
@@ -393,6 +394,42 @@ public class PythonClientCodegenTest {
         Assert.assertEquals(op.allParams.get(7).pattern, "/\\/ax$|\\/bx$/");
         Assert.assertEquals(op.allParams.get(7).vendorExtensions.get("x-regex"), "\\/ax$|\\/bx$");
         Assert.assertEquals(op.allParams.get(7).vendorExtensions.get("x-modifiers"), Collections.emptyList());
+    }
+
+    @Test(description = "a very large regex pattern must not overflow the stack (issue #25855)")
+    public void testLargeRegexPatternDoesNotOverflowStack() {
+        final PythonClientCodegen codegen = new PythonClientCodegen();
+        // long enough to exhaust any default thread stack with a matcher that recurses per character
+        String body = "[a-z]\\/".repeat(100_000);
+
+        Assert.assertEquals(codegen.addRegularExpressionDelimiter("/" + body + "/i"), "/" + body + "/i");
+        Assert.assertEquals(codegen.patternCorrection("/" + body + "/i"), body);
+        Assert.assertEquals(codegen.addRegularExpressionDelimiter(body), "/" + body + "/");
+        Assert.assertEquals(codegen.patternCorrection(body), body);
+    }
+
+    @Test(description = "the Perl delimiter scan accepts exactly what the regex it replaced accepted")
+    public void testHasPerlDelimitersMatchesReferenceRegex() {
+        final java.util.regex.Pattern reference =
+                java.util.regex.Pattern.compile("(?s)^/(?:\\\\.|[^/\\\\])+/[gimsuxl]*$");
+        final char[] alphabet = {'/', '\\', 'a', 'i', '\n'};
+        // every string of up to 6 characters over the alphabet
+        List<String> candidates = new ArrayList<>(List.of(""));
+        for (int start = 0, length = 0; length < 6; length++) {
+            int end = candidates.size();
+            for (int i = start; i < end; i++) {
+                for (char c : alphabet) {
+                    candidates.add(candidates.get(i) + c);
+                }
+            }
+            start = end;
+        }
+
+        Assert.assertFalse(PythonStringUtils.hasPerlDelimiters(null));
+        for (String candidate : candidates) {
+            Assert.assertEquals(PythonStringUtils.hasPerlDelimiters(candidate),
+                    reference.matcher(candidate).matches(), candidate);
+        }
     }
 
     @Test(description = "test regex patterns starting with forward slash (e.g. URL paths)")

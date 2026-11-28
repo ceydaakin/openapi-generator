@@ -23,6 +23,7 @@ import io.swagger.v3.core.util.Json;
 
 public final class PythonStringUtils {
     private static final String HEX_DIGITS = "0123456789abcdef";
+    private static final String PERL_MODIFIERS = "gimsuxl";
 
     private PythonStringUtils() {}
 
@@ -32,6 +33,36 @@ public final class PythonStringUtils {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Failed to encode Python string literal", e);
         }
+    }
+
+    /**
+     * Tells whether {@code pattern} already follows the Perl {@code /pattern/modifiers}
+     * convention: a leading '/', a non-empty body in which every '/' is backslash-escaped,
+     * a closing '/' and optional modifiers out of {@code gimsuxl}.
+     * <p>
+     * This is a linear scan on purpose: the equivalent regular expression
+     * {@code (?s)^/(?:\\.|[^/\\])+/[gimsuxl]*$} recurses once per character in
+     * {@link java.util.regex.Pattern} and overflows the stack on large patterns.
+     */
+    public static boolean hasPerlDelimiters(String pattern) {
+        if (pattern == null || pattern.isEmpty() || pattern.charAt(0) != '/') {
+            return false;
+        }
+        int index = 1;
+        while (index < pattern.length() && pattern.charAt(index) != '/') {
+            // a backslash escapes the next character, whatever it is
+            index += pattern.charAt(index) == '\\' ? 2 : 1;
+        }
+        // needs a non-empty body and an unescaped closing '/'
+        if (index == 1 || index >= pattern.length()) {
+            return false;
+        }
+        for (int modifier = index + 1; modifier < pattern.length(); modifier++) {
+            if (PERL_MODIFIERS.indexOf(pattern.charAt(modifier)) < 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public static String toPythonSingleQuotedStringLiteral(String value) {
