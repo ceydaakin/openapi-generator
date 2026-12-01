@@ -2811,11 +2811,15 @@ public class ModelUtils {
                 subSchema = cloneSchema(subSchema,
                         openAPI != null && SpecVersion.V31.equals(openAPI.getSpecVersion()));
             }
-            // Preserve parent-level docs when nullable anyOf/oneOf collapses to a single child schema.
-            if (subSchema.getDescription() == null && schema.getDescription() != null) {
+            boolean nullable = Boolean.TRUE.equals(schema.getNullable());
+            // Preserve parent-level docs when anyOf/oneOf collapses to a single child schema.
+            // Not onto a $ref of a non-nullable wrapper: a description next to a $ref makes the normalizer
+            // wrap it in allOf, so a wrapper component would extend the schema it wraps (#25891).
+            if (subSchema.getDescription() == null && schema.getDescription() != null
+                    && (subSchema.get$ref() == null || nullable)) {
                 subSchema.setDescription(schema.getDescription());
             }
-            if (Boolean.TRUE.equals(schema.getNullable())) { // retain nullable setting
+            if (nullable) { // retain nullable setting
                 subSchema.setNullable(true);
             }
             if (Boolean.TRUE.equals(schema.getReadOnly())) {

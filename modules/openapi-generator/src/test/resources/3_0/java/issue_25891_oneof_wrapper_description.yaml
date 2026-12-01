@@ -1,0 +1,51 @@
+openapi: 3.0.3
+info:
+  title: oneOf wrapper with description
+  version: 1.0.0
+paths:
+  /things:
+    get:
+      operationId: getThing
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holder'
+components:
+  schemas:
+    Holder:
+      type: object
+      properties:
+        place:
+          $ref: '#/components/schemas/PlaceRefOrValue'
+    PlaceRef:
+      type: object
+      properties:
+        '@type':
+          type: string
+        id:
+          type: string
+      discriminator:
+        propertyName: '@type'
+        mapping:
+          PlaceRef: '#/components/schemas/PlaceRef'
+          PlaceRef_Ext: '#/components/schemas/PlaceRef_Ext'
+    PlaceRef_Ext:
+      allOf:
+        - $ref: '#/components/schemas/PlaceRef'
+        - type: object
+          properties:
+            subAddress:
+              type: string
+    PlaceRefOrValue:
+      type: object
+      description: Any description
+      oneOf:
+        - $ref: '#/components/schemas/PlaceRef'
+      discriminator:
+        propertyName: '@type'
+        mapping:
+          PlaceRef: '#/components/schemas/PlaceRef'
+          PlaceRef_Ext: '#/components/schemas/PlaceRef_Ext'

@@ -729,6 +729,28 @@ public class ModelUtilsTest {
     }
 
     @Test
+    public void simplifyOneOfWithOnlyOneRefSubSchemaDoesNotAddDescriptionToRef() {
+        OpenAPI openAPI = new OpenAPI();
+
+        // a description next to a $ref would make the wrapper component extend the referenced schema (#25891)
+        Schema wrapper = new Schema().description("Wrapper description");
+        wrapper.setOneOf(new ArrayList<>(Arrays.asList(new Schema<>().$ref("#/components/schemas/PlaceRef"))));
+        Schema simplified = ModelUtils.simplifyOneOfAnyOfWithOnlyOneNonNullSubSchema(openAPI, wrapper, wrapper.getOneOf());
+        assertEquals(simplified.get$ref(), "#/components/schemas/PlaceRef");
+        assertNull(simplified.getDescription());
+
+        // nullable collapse still keeps the parent description
+        Schema nullableWrapper = new Schema().description("Wrapper description");
+        nullableWrapper.setOneOf(new ArrayList<>(Arrays.asList(
+                new Schema<>().$ref("#/components/schemas/PlaceRef"),
+                new Schema<>().type("null")
+        )));
+        Schema nullableSimplified = ModelUtils.simplifyOneOfAnyOfWithOnlyOneNonNullSubSchema(
+                openAPI, nullableWrapper, nullableWrapper.getOneOf());
+        assertEquals(nullableSimplified.getDescription(), "Wrapper description");
+    }
+
+    @Test
     public void isNullTypeSchemaTest() {
         OpenAPI openAPI = TestUtils.parseSpec("src/test/resources/3_0/null_schema_test.yaml");
         Map<String, String> options = new HashMap<>();

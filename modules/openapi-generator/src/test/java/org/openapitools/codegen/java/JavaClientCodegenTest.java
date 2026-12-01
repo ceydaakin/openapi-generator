@@ -6856,4 +6856,16 @@ public class JavaClientCodegenTest {
                 )
                 .fileContainsPattern("if \\(jsonElement\\.isJsonObject\\(\\)\\) \\{[\\s\\S]*?// validate the json string with Cat");
     }
+
+    @Test
+    public void testSingleOneOfWrapperWithDescriptionIsAlias_issue25891() {
+        final Map<String, File> files = generateFromContract(
+                "src/test/resources/3_0/java/issue_25891_oneof_wrapper_description.yaml", JavaClientCodegen.NATIVE);
+
+        // a description on the wrapper must not turn it into a subclass of the schema it wraps
+        assertThat(files).doesNotContainKey("PlaceRefOrValue.java");
+        JavaFileAssert.assertThat(files.get("Holder.java"))
+                .assertProperty("place")
+                .withType("PlaceRef");
+    }
 }
